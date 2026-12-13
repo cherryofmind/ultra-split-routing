@@ -1,0 +1,17 @@
+*
+!/.gitignore
+!/README.md
+!/INSTALL.md
+!/SERVER.md
+!/ROUTING.md
+!/DNS.md
+!/TROUBLESHOOTING.md
+!/AGENTS.md
+!/examples/
+!/examples/single.json
+!/examples/dual.json
+!/examples/reserve-server.json
+!/examples/openvpn.fragment
+!/examples/S04homesplit
+!/verify.py
+!/.gitattributes

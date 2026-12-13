@@ -1,0 +1,59 @@
+#!/bin/sh
+# Dedicated table only. Run "check" BEFORE installing on a clean setup.
+set -eu
+PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+tab=29741
+mark=0x521000
+tun=homesplit0
+fail() { echo "$*" >&2; exit 1; }
+action=${script_type:-${1:-}}
+case "$action" in
+  stop) exit 0 ;;
+  route-up|down) [ "${dev:-}" = "$tun" ] || fail "Unexpected tunnel" ;;
+  check|start) ;;
+  *) fail "Usage: check or start. Other hooks are for OpenVPN." ;;
+esac
+
+for af in -4 -6; do
+  rules=$(ip "$af" rule show)
+  at=$(printf '%s\n' "$rules" | awk -v p="$tab:" '$1==p')
+  routes=$(ip "$af" route show table "$tab" 2>&1) || {
+    case "$routes" in
+      *"FIB table does not exist"*) routes='' ;;
+      *) fail "Cannot read table $af $tab: $routes" ;;
+    esac
+  }
+  if [ -z "$at" ]; then
+    [ -z "$routes" ] || fail "Table $af $tab is not empty"
+    if printf '%s\n' "$rules" | grep -Eq "fwmark $mark(/| )|lookup $tab( |$)"; then
+      fail "Rule collision $af"
+    fi
+  else
+    [ "$action" != check ] || fail "Priority already used $af"
+    printf '%s\n' "$at" | awk -v t="$tab" -v m="$mark" '
+      NF!=7 || $2!="from" || $3!="all" || $4!="fwmark" ||
+      ($5!=m && $5!=m "/0xffffffff") || $6!="lookup" || $7!=t {bad=1}
+      END {exit (bad || NR!=1)}' || fail "Foreign rule $af"
+    if [ -n "$routes" ]; then
+      printf '%s\n' "$routes" | awk -v dev="$tun" '
+        $1=="unreachable" && $2=="default" {next}
+        $1=="default" && $2=="dev" && $3==dev {next}
+        {exit 1}' || fail "Foreign route $af"
+    fi
+  fi
+done
+[ "$action" != check ] || exit 0
+if [ "$action" = down ]; then
+  ip -4 route del default dev "$tun" table "$tab" metric 10 2>/dev/null || :
+  exit 0
+fi
+for af in -4 -6; do
+  ip "$af" route replace unreachable default table "$tab" metric 42760
+  if ! ip "$af" rule show | grep -q "^$tab:"; then
+    ip "$af" rule add pref "$tab" fwmark "$mark/0xffffffff" lookup "$tab"
+  fi
+done
+if [ "$action" = route-up ]; then
+  ip -4 route replace default dev "$tun" table "$tab" metric 10
+fi

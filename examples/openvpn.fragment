@@ -1,0 +1,10 @@
+# Merge into a private UDP full-tunnel client profile. NOT a complete profile.
+dev homesplit0
+dev-type tun
+route-nopull
+route-noexec
+pull-filter ignore "ifconfig-ipv6"
+script-security 2
+route-up /opt/etc/init.d/S04homesplit
+down /opt/etc/init.d/S04homesplit
+down-pre

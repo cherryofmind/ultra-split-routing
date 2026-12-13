@@ -1,0 +1,191 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "redirect",
+      "listen": "0.0.0.0",
+      "port": 1181,
+      "protocol": "tunnel",
+      "settings": {
+        "allowedNetwork": "tcp",
+        "followRedirect": true
+      },
+      "sniffing": {
+        "enabled": true,
+        "routeOnly": false,
+        "destOverride": [
+          "http",
+          "tls"
+        ]
+      }
+    },
+    {
+      "tag": "tproxy",
+      "listen": "127.0.0.1",
+      "port": 1181,
+      "protocol": "tunnel",
+      "settings": {
+        "allowedNetwork": "udp",
+        "followRedirect": true
+      },
+      "streamSettings": {
+        "sockopt": {
+          "tproxy": "tproxy"
+        }
+      },
+      "sniffing": {
+        "enabled": true,
+        "routeOnly": false,
+        "destOverride": [
+          "quic"
+        ]
+      }
+    },
+    {
+      "tag": "force-proxy-redirect",
+      "listen": "0.0.0.0",
+      "port": 1191,
+      "protocol": "tunnel",
+      "settings": {
+        "allowedNetwork": "tcp",
+        "followRedirect": true
+      },
+      "sniffing": {
+        "enabled": true,
+        "routeOnly": false,
+        "destOverride": [
+          "http",
+          "tls"
+        ]
+      }
+    },
+    {
+      "tag": "force-proxy-tproxy",
+      "listen": "127.0.0.1",
+      "port": 1191,
+      "protocol": "tunnel",
+      "settings": {
+        "allowedNetwork": "udp",
+        "followRedirect": true
+      },
+      "streamSettings": {
+        "sockopt": {
+          "tproxy": "tproxy"
+        }
+      },
+      "sniffing": {
+        "enabled": true,
+        "routeOnly": false,
+        "destOverride": [
+          "quic"
+        ]
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom"
+    },
+    {
+      "tag": "primary",
+      "protocol": "freedom",
+      "streamSettings": {
+        "sockopt": {
+          "domainStrategy": "UseIPv4",
+          "interface": "homesplit0",
+          "mark": 5378048
+        }
+      }
+    },
+    {
+      "tag": "reserve",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "address": "backup.example.com",
+            "port": 443,
+            "users": [
+              {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "encryption": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "xhttp",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "backup.example.com"
+        },
+        "xhttpSettings": {
+          "path": "/example-path/",
+          "mode": "auto"
+        }
+      }
+    }
+  ],
+  "routing": {
+    "domainStrategy": "AsIs",
+    "rules": [
+      {
+        "type": "field",
+        "ip": [
+          "10.0.0.0/8",
+          "172.16.0.0/12",
+          "192.168.0.0/16",
+          "127.0.0.0/8",
+          "::1/128",
+          "fc00::/7",
+          "fe80::/10"
+        ],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "inboundTag": [
+          "force-proxy-redirect",
+          "force-proxy-tproxy"
+        ],
+        "balancerTag": "vpn"
+      },
+      {
+        "type": "field",
+        "domain": [
+          "full:challenges.cloudflare.com",
+          "domain:example.org"
+        ],
+        "balancerTag": "vpn"
+      },
+      {
+        "type": "field",
+        "network": "tcp,udp",
+        "outboundTag": "direct"
+      }
+    ],
+    "balancers": [
+      {
+        "tag": "vpn",
+        "selector": [
+          "primary"
+        ],
+        "fallbackTag": "reserve",
+        "strategy": {
+          "type": "leastPing"
+        }
+      }
+    ]
+  },
+  "observatory": {
+    "subjectSelector": [
+      "primary"
+    ],
+    "probeURL": "https://www.google.com/generate_204",
+    "probeInterval": "8s"
+  }
+}
