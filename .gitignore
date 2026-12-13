@@ -15,3 +15,11 @@
 !/examples/S04homesplit
 !/verify.py
 !/.gitattributes
+!/tools/
+!/tools/render.py
+!/tools/audit_public.py
+!/tools/LICENSE
+!/tests/
+!/tests/test_audit.py
+!/tests/test_render.py
+!/GENERATOR.md
